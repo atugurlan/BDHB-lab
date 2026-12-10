@@ -2,6 +2,10 @@
 import argparse
 from pathlib import Path
 
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.linear_model import LogisticRegression
+
 from repurposing import DATA, FEATURES, K, load_inputs, rank_and_measure, write_rankings
 
 
@@ -9,14 +13,16 @@ def train_ranker(train_features, proxy_labels):
     """Fit and return a pipeline with scaling and logistic regression."""
     # TODO 1: fit StandardScaler and LogisticRegression(max_iter=1000)
     # as a single pipeline on the given training features and proxy labels.
-    raise NotImplementedError("TODO 1: fit a supervised ranking baseline")
+    model = make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000))
+    model.fit(train_features, proxy_labels)
+    return model
 
 
 def score_heldout(model, heldout_features):
     """Return one score per held-out pair, with larger scores ranking higher."""
     # TODO 2: use the continuous score for proxy label 1, preserving row order.
     # Hard class labels would collapse nearly all candidates into ties.
-    raise NotImplementedError("TODO 2: score the held-out candidate pairs")
+    return model.predict_proba(heldout_features)[:, 1]
 
 
 def compare_rankers(train, heldout):
@@ -27,7 +33,18 @@ def compare_rankers(train, heldout):
     # heldout.status is used by the metric helper only. Keep the same rows,
     # training split, candidate IDs, ranking order rules, and k across methods.
     # Use method names 'distance', 'logistic', and 'without_pathway'.
-    raise NotImplementedError("TODO 3: compare baseline, full, and ablated rankings")
+    proxy_labels = train["status"].eq("known").astype(int)
+    distance = rank_and_measure(heldout, -heldout["distance"], "distance")
+
+    full_model = train_ranker(train[FEATURES], proxy_labels)
+    full_scores = score_heldout(full_model, heldout[FEATURES])
+    full = rank_and_measure(heldout, full_scores, "logistic")
+
+    reduced_features = ["distance", "target_count"]
+    reduced_model = train_ranker(train[reduced_features], proxy_labels)
+    reduced_scores = score_heldout(reduced_model, heldout[reduced_features])
+    reduced = rank_and_measure(heldout, reduced_scores, "without_pathway")
+    return [distance, full, reduced]
 
 
 def main():

@@ -15,7 +15,12 @@ def observed_proximity(targets, distances):
     # TODO 1: a distance dictionary lookup gives the nearest module distance.
     # Retain exact matches (distance zero). A missing lookup invalidates the
     # candidate; averaging only mapped targets would change its denominator.
-    raise NotImplementedError("TODO 1: compute observed network proximity")
+    values = []
+    for target in targets:
+        if target not in distances:
+            return None
+        values.append(distances[target])
+    return float(np.mean(values))
 
 
 def matched_distances(target_degrees, pools, distances, replicates, rng):
@@ -24,14 +29,32 @@ def matched_distances(target_degrees, pools, distances, replicates, rng):
     # Use rng.choice(..., replace=False) within each degree group and replicate.
     # Groups are disjoint, so concatenating draws keeps all proteins distinct.
     # Raise ValueError if any pool is too small; avoid replacing or dropping proteins.
-    raise NotImplementedError("TODO 2: simulate a degree-matched null")
+    for degree, count in target_degrees.items():
+        if len(pools.get(degree, ())) < count:
+            raise ValueError(f"Insufficient pool for degree {degree}")
+
+    null_scores = []
+    for _ in range(replicates):
+        sampled = []
+        for degree, count in target_degrees.items():
+            proteins = rng.choice(pools[degree], size=count, replace=False)
+            sampled.extend(proteins)
+        values = []
+        for protein in sampled:
+            values.append(distances[protein])
+        null_scores.append(np.mean(values))
+    return np.asarray(null_scores, dtype=float)
 
 
 def describe_match(observed, null_scores):
     """Return the null mean and z-score, with None for zero null variance."""
     # TODO 3: z = (observed - mean) / population SD (ddof=0).
     # A degenerate null has a mean but no usable z-score.
-    raise NotImplementedError("TODO 3: compute null mean and standardized proximity")
+    mean = float(np.mean(null_scores))
+    sd = float(np.std(null_scores, ddof=0))
+    if np.ptp(null_scores) == 0:
+        return mean, None
+    return mean, (observed - mean) / sd
 
 
 def main():
